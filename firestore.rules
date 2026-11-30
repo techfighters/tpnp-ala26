@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Public page settings (title, notice, released flag): anyone can read, only staff can write.
+    match /settings/main {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Candidates: the public can read ONLY while results are released. Staff can always read/write.
+    match /candidates/{id} {
+      allow read: if isAdmin() ||
+        get(/databases/$(database)/documents/settings/main).data.released == true;
+      allow write: if isAdmin();
+    }
+
+    // Staff list: a signed-in user may only check their own entry. Add staff in the Firebase console.
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}
